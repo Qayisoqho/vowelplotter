@@ -1,0 +1,26 @@
+# Build outputs and local tooling
+node_modules/
+dist/
+.pnpm-store/
+*.tsbuildinfo
+coverage/
+*.log
+.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Projects, exported styles and local recordings
+*.vplot
+*.vpstyle
+*.wav
+*.flac
+*.TextGrid
+~$*
+
+# Browser tests write local workbooks, plots and screenshots under qa/
+qa/*
+!qa/*.cjs
+!qa/*.py
