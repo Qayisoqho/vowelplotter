@@ -1,3 +1,5 @@
+import {toneDemo,toneHeader} from './src/tone.ts'
+import {matrixExample} from './src/areas.ts'
 import fs from 'node:fs'
 import {demo} from './src/math.ts'
 import {demoTracks,headerFor,sheetNames,templateNames} from './src/trajectories.ts'
@@ -21,3 +23,8 @@ for(const kind of ['target','time']){
 
 // Keep both two-sheet examples with the portable distribution.
 for(const file of ['双元音示例.xlsx','三元音示例.xlsx'])fs.copyFileSync('assets/'+file,dir+'/'+file)
+
+const tones=toneDemo().map((r,i)=>i?r.map((v,j)=>j>=5?Number(v):v):r)
+fs.writeFileSync(dir+'/单字调示例.xlsx',workbook(tones))
+fs.writeFileSync(dir+'/单字调分块示例.xlsx',workbook(matrixExample()))
+for(const long of [false,true])fs.writeFileSync(dir+(long?'/单字调长表模板.xlsx':'/单字调宽表模板.xlsx'),workbook([toneHeader(long)]))

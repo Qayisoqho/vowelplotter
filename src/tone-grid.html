@@ -1,0 +1,28 @@
+<template v-if="picking">
+  <div class="areaTitle flex">
+    <h2>工作表选区</h2>
+    <div class="areaFiles flex ml">
+      <button class="link" @click="pick('areas')" title="加载 .vparea 文件"><Icon name="FolderOpen" :size="17"/>加载选区</button>
+      <button class="link" :disabled="!canSaveAreas" @click="saveAreas" title="保存选区配置，不含样本或发音人信息"><Icon name="Download" :size="17"/>保存选区</button>
+    </div>
+  </div>
+  <div class="areaHint flex"><strong :style="{color:tint(areaTarget)}"><Icon name="SquareDashedMousePointer" :size="17"/> {{areaTitle}}</strong>
+    <span class="small">{{areaTarget===-2?'请选择一行或一列调类名称。':areaTarget===-1?'请选择相对时间，支持小数和百分数。':spec.blocks.length>1?'请逐块核对。点击定位图标可重选，取消勾选可跳过。':'拖选原始 F0 数值，调类和时间单独选择。'}}</span>
+  </div>
+  <AreaGrid ref="areaGrid" :key="filename+sheetIndex" :rows="sourceRows" :spec="spec" :target="areaTarget" @select="setArea"/>
+  <div class="areaCheck" aria-live="polite">
+    <div v-if="!mapError" class="flex areaCounts">
+      <Icon name="CircleCheck" class="good" :size="18"/>
+      <b>{{areaInfo.count}} 次 × {{areaInfo.labels.length}} 个调类</b>
+      <span>每条 {{areaInfo.points}} 点</span>
+      <span class="ml">{{areaInfo.valid}} 个有效点</span>
+      <span v-if="toneCounts.errors" class="orange">{{toneCounts.errors}} 点待检查</span>
+    </div>
+    <div v-else class="flex muted"><Icon name="Info" :size="17"/>{{mapError}}</div>
+    <div v-if="!mapError" class="areaTotals">
+      <div v-for="t in areaInfo.labels" :key="t.name" :class="{orange:t.valid<t.total}">
+        <strong :title="t.name">{{t.name}}</strong><span>{{t.curves}} 条</span><b>{{t.valid}} / {{t.total}}</b>
+      </div>
+    </div>
+  </div>
+</template>

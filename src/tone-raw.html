@@ -1,0 +1,24 @@
+<section class="drawer toneRaw">
+  <div class="flex drawerbar">
+    <button class="rawtoggle" @click="drawer=!drawer" :aria-expanded="drawer"><Icon name="Table2"/>逐点复核<Icon :name="drawer?'ChevronDown':'ChevronUp'" :size="16"/></button>
+    <span class="small">{{tonePlotData.series.reduce((n,s)=>n+s.n,0)}} 次发音 · {{tonePlotData.plotted}} 个点</span>
+    <button class="issueBtn" v-if="toneReview.length" @click="tab=2;reviewPage=0">{{toneReview.length}} 个标记</button>
+    <div class="flex zoom ml"><button aria-label="缩小" @click="zoomBy(-10)"><Icon name="Minus" :size="15"/></button><button @click="zoomBy(0)">{{zoom}}%</button><button aria-label="放大" @click="zoomBy(10)"><Icon name="Plus" :size="15"/></button></div>
+  </div>
+  <template v-if="drawer">
+    <div class="flex drawerbar">
+      <button v-if="tFocus>=0" class="link" @click="tFocus=-1;rawPage=0">{{normalized.points[tFocus].label}} · {{normalized.points[tFocus].at}}% <Icon name="X" :size="15"/>全部时点</button>
+      <button class="link" @click="exportRows">导出明细</button>
+      <div class="pager ml"><button :disabled="!rawPage" @click="rawPage--" aria-label="上一页"><Icon name="ChevronLeft"/></button>{{rawPage+1}} / {{Math.max(1,Math.ceil(toneDetail.length/20))}}<button :disabled="(rawPage+1)*20>=toneDetail.length" @click="rawPage++" aria-label="下一页"><Icon name="ChevronRight"/></button></div>
+    </div>
+    <div class="scroller raw">
+      <table><thead><tr><th>原表行</th><th>调类</th><th>例字</th><th>时点</th><th>F0 (Hz)</th><th>逐点处理</th><th>状态</th><th>发音人</th><th>编号</th><th>次数</th><th>Log₁₀</th><th>半音</th><th>LZ</th><th>T</th><th>五度</th></tr></thead>
+        <tbody><tr v-for="p in tDetailRows" :key="p.id" :id="'rec'+p.id" :class="{highlight:p.id===located}">
+          <td>{{p.row}}</td><td>{{p.label}}</td><td>{{p.word}}</td><td>{{Number.isFinite(p.at)?p.at+'%':'—'}}</td><td>{{p.raw||'—'}}</td>
+          <td><select v-if="!p.issue" :value="toneRules[p.id]||''" @change="setToneRule(p.id,$event.target.value)" :aria-label="'第 '+p.row+' 行 '+p.at+'% 处理'"><option value="">跟随规则</option><option v-for="(name,k) in ruleNames" :value="k">{{name}}</option></select><span v-else>—</span></td>
+          <td>{{status(p)}}</td><td>{{p.who}}</td><td>{{p.code}}</td><td>{{p.rep}}</td><td>{{fmt(p.log,4)}}</td><td>{{fmt(p.st)}}</td><td>{{fmt(p.lz,3)}}</td><td>{{fmt(p.t,3)}}</td><td>{{degree(p.t,q.stave)||'—'}}</td>
+        </tr></tbody>
+      </table>
+    </div>
+  </template>
+</section>

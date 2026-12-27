@@ -15,6 +15,7 @@ Thumbs.db
 # Projects, exported styles and local recordings
 *.vplot
 *.vpstyle
+*.vparea
 *.wav
 *.flac
 *.TextGrid

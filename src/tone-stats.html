@@ -1,0 +1,40 @@
+<section class="statPanel toneStats">
+  <div class="flex statHead">
+    <h2>声调统计</h2>
+    <select aria-label="统计与绘图尺度" v-model="q.scale" @change="toneScale"><option v-for="(t,k) in toneScales" :value="k">{{t}}</option></select>
+    <button class="outline ml" @click="copyStats"><Icon name="Copy"/>复制表格</button>
+    <button class="outline" @click="downloadStats()"><Icon name="Download"/>导出 Excel</button>
+    <button class="link" @click="downloadStats(true)">CSV</button>
+  </div>
+  <div class="switcher statViews"><button v-for="(t,k) in toneTables" :aria-pressed="statView===k" @click="statView=k">{{t}}</button></div>
+  <p class="statmeta">{{who||'全部发音人'}}　/　{{toneHead}}　/　{{q.order==='hz'?'先平均 Hz':'先逐点换算'}}　/　{{tonePlotData.panels?'按人分面':tonePlotData.separate?'按人叠加':tonePlotData.equal?'发音人等权':'按发音平均'}}</p>
+  <p class="small statHint" v-if="statView==='points'">95% 区间为逐点 t 区间，假定{{tonePlotData.equal?'发音人':'各次发音'}}相互独立。横线表示缺测或无法估计。</p>
+  <p class="small statHint" v-else-if="statView==='wide'">各列对应原始相对时点。切换上方尺度可改变均值与标准差的单位，五度行始终按所选调域换算。</p>
+  <p class="small statHint" v-else-if="statView==='summary'">候选调值依据首末有效点和区间外最明显的转折估算。请结合听感与原始曲线填写人工调值。</p>
+  <p class="small statHint" v-else-if="statView==='refs'">按发音人汇总全部参考点，隐藏调类和添加筛选不会改动参照。手动排除与不定界点均不参与。 </p>
+  <p class="small statHint" v-else>已排除点仍可查看原值与换算值。点击行号查看并调整该点。</p>
+  <div v-if="tWarnings.some(s=>!s.startsWith('逐点 95%'))" class="alert">{{tWarnings.filter(s=>!s.startsWith('逐点 95%')).join('。')}}</div>
+  <div class="scroller trackTable">
+    <table class="stats">
+      <thead><tr><th v-for="(header,i) in statTable[0]">{{header}}</th></tr></thead>
+      <tbody><tr v-for="(row,i) in statTable.slice(statPage*60+1,statPage*60+61)" :key="statPage*60+i">
+        <td v-for="(v,j) in row">
+          <template v-if="statView==='summary'&&j===3"><input class="manualTone" maxlength="16" type="text" :aria-label="'人工调值 '+row[0]+' '+row[1]" placeholder="填写" v-model="toneManual[manualKey(tonePlotData.series[statPage*60+i])]" @change="q.annotations=true;commit()" @input="dirty=true"></template>
+          <button class="link" v-else-if="statView==='details'&&j===0" @click="locateTone(tFiltered[statPage*60+i].id)">{{v}}</button>
+          <template v-else><span class="circle" v-if="j===0&&['summary','points','wide'].includes(statView)" :style="{background:dot(v)}"></span>{{v===''?'—':typeof v==='number'&&!Number.isInteger(v)?fmt(v,3):v}}</template>
+        </td>
+      </tr></tbody>
+    </table>
+  </div>
+  <p v-if="statTable.length===1" class="empty">没有符合筛选条件的记录。</p>
+  <div class="pager" v-if="statTable.length>61"><button :disabled="statPage===0" @click="statPage--">上页</button>{{statPage+1}} / {{Math.ceil((statTable.length-1)/60)}}<button :disabled="(statPage+1)*60>=statTable.length-1" @click="statPage++">下页</button></div>
+  <div class="break review">
+    <h2>标记与排除记录（{{toneReview.length}}）</h2>
+    <p class="small">缺测点不会使整次发音失效。相邻跳变只作提示，请回到 Praat 核实。排除和不定界状态可在逐点复核中修改。</p>
+    <div v-for="p in toneReview.slice(reviewPage*5,reviewPage*5+5)" class="reviewItem" :key="p.id">
+      <div class="flex"><strong>{{p.label}}　{{p.word}} {{p.code}}</strong><span>{{p.who}}　{{p.at}}%　{{p.raw||'—'}} Hz</span><button class="link ml" @click="locateTone(p.id)">查看第 {{p.row}} 行</button></div>
+      <div class="flex small">{{status(p)}}<button v-if="!p.issue" class="link ml" @click="setToneRule(p.id,p.rule==='use'?'omit':'use')">{{p.rule==='use'?'排除此点':'恢复此点'}}</button></div>
+    </div>
+    <div class="pager" v-if="toneReview.length>5"><button :disabled="!reviewPage" @click="reviewPage--">上页</button>{{reviewPage+1}} / {{Math.ceil(toneReview.length/5)}}<button :disabled="(reviewPage+1)*5>=toneReview.length" @click="reviewPage++">下页</button></div>
+  </div>
+</section>

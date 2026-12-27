@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import {address,parseBox,suggestFirst,suggestSides,findSimilar,convert,emptySpec,matrixExample,recipe,restoreRecipe} from '../src/areas.ts'
+import {toneMap,readTones} from '../src/tone.ts'
+
+assert.equal(address(parseBox(' $ac$13 : AA2 ')),'AA2:AC13')
+assert.equal(address(parseBox('d3')),'D3')
+for(const v of ['','a','A0','A1:b2:C3','A1xxx','A100002','AAA2','Sheet1!A2'])assert.equal(parseBox(v),null)
+
+const demo=matrixExample().map(r=>r.map(String))
+const base=suggestFirst(demo)
+assert.deepEqual(base,{byRow:false,names:'B1:E1',time:'A2:A12',blocks:[{ref:'B2:E12',enabled:true}]})
+const extra=findSimilar(demo,base)
+assert.deepEqual(extra.map(x=>x.ref),['B16:E26','B30:E40'])
+const config={...base,blocks:[...base.blocks,...extra]}
+assert.deepEqual(findSimilar(demo,config),[])
+assert.deepEqual(restoreRecipe(recipe(config)),config)
+for(const x of [undefined,{},[],{...JSON.parse(recipe(config)),blocks:[{ref:'A0',enabled:true}]}])assert.throws(()=>restoreRecipe(JSON.stringify(x)))
+const a=convert(demo,config,'甲')
+assert.equal(a.error,'')
+assert.equal(a.valid,132)
+assert.equal(a.rows.length,13)
+const samples=readTones(a.rows,toneMap(a.rows))
+assert.equal(new Set(samples.map(x=>x.track)).size,12)
+assert.deepEqual(samples.map(x=>x.at),samples.map((_,i)=>i%11*10))
+assert.deepEqual(samples.map(x=>x.hz),samples.map((_,i)=>Number(demo[14*Math.floor(i/44)+1+i%11][1+Math.floor(i/11)%4])))
+const skipped=structuredClone(config)
+skipped.blocks[1].enabled=false
+assert.deepEqual(convert(demo,skipped,'').rows[5].slice(0,4),['未指定','T1','3','B30:B40'])
+assert.equal(convert(demo,skipped,'').valid,88)
+const bad=(s,re)=>assert.match(convert(demo,{...base,...s},'').error,re)
+bad(emptySpec(),/拖选/)
+bad({names:'B1:C1'},/调类/)
+bad({time:'A3:A13'},/相对时间/)
+bad({time:'B2:B12'},/时间/)
+bad({blocks:[{ref:'A1:Z50',enabled:true}]},/工作表/)
+bad({blocks:[...base.blocks,{ref:'B3:E13',enabled:true}]},/重叠/)
+bad({blocks:[...base.blocks,{ref:'B16:E19',enabled:true}]},/行列数/)
+bad({blocks:[{ref:'B2:E12',enabled:false}]},/至少/)
+bad({blocks:[{ref:'A2:D12',enabled:true}]},/表头/)
+const missing=structuredClone(demo)
+missing[1][2]='';missing[1][4]='--undefined--';missing[5][4]='0'
+assert.equal(suggestFirst(missing).blocks[0].ref,base.blocks[0].ref)
+const out=convert(missing,config,'S')
+assert.equal(out.valid,129)
+const parsed=readTones(out.rows,toneMap(out.rows))
+assert.equal(parsed.filter(p=>p.issue).length,3)
+assert.equal(parsed[11].at,0)
+assert.equal(parsed[12].at,10)
+const grid=[['原始F0','0%','23%','100%'],['高','194','186','191'],['低','130','134','145']]
+const trans=suggestFirst(grid)
+assert.equal(trans.byRow,true)
+assert.deepEqual(convert(grid,trans,'').rows[0].slice(4),['0%','23%','100%'])
+assert.deepEqual(convert(grid,trans,'').rows[1],['未指定','高','1','B2:D2','194','186','191'])
+const repeated=grid.map((r,i)=>[...r,'',...(i?r:['原始F1',...r.slice(1)]),'',...(i?r:['归一平均',...r.slice(1)])])
+const more=findSimilar(repeated,trans)
+assert.deepEqual(more,[{ref:'G2:I3',enabled:true}])
+assert.match(convert(repeated,{...trans,blocks:[...trans.blocks,...more]},'').warning,/F1/)
+const uneven=[...grid,[],[],[],...grid,[],...grid]
+assert.deepEqual(findSimilar(uneven,trans).map(x=>x.ref),['B8:D9','B12:D13'])
+const noHeaders=[['65','193','40'],['141','141','250']]
+const noAxes={...emptySpec(),byRow:true,blocks:[{ref:'A1:C2',enabled:true}]}
+assert.deepEqual(suggestSides(noHeaders,parseBox('A1:C2'),true),{names:'',time:''})
+assert.deepEqual(convert(noHeaders,noAxes,'').rows[0].slice(4),['0%','50%','100%'])
+assert.deepEqual(convert(noHeaders,noAxes,'').rows[2].slice(0,4),['未指定','T2','1','A2:C2'])
+assert.throws(()=>findSimilar(noHeaders,noAxes),/调类或时间/)
+console.log('Passed: matrix addresses, both orientations, irregular block gaps, repeated headers, summaries, missing points, disabled takes, time grids, labels and recipes.')

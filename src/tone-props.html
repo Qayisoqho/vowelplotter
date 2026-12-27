@@ -1,0 +1,60 @@
+<aside class="props inspector toneProps" @change="commit">
+  <h2>单字调设置</h2>
+  <label class="field">纵轴尺度<select v-model="q.scale" @change="toneScale" aria-label="纵轴尺度"><option v-for="(name,k) in toneScales" :value="k">{{name}}</option></select></label>
+  <label class="field">时间轴<select v-model="q.time" aria-label="时间轴"><option value="percent">相对时间 (%)</option><option value="ms" :disabled="tm.duration<0">实际时间 (ms){{tm.duration<0?' · 需时长列':''}}</option></select></label>
+  <label class="field" v-if="q.scale==='t'">五度划分<select v-model="q.stave" aria-label="五度划分"><option value="zones">0–5 · 五个区间</option><option value="lines">1–5 · 五条参考线</option></select></label>
+  <label class="field" v-if="q.mode===2">离散范围<select v-model="q.band" aria-label="离散范围"><option value="sd">均值 ± 1 个标准差</option><option value="ci">逐点 95% 置信区间</option></select></label>
+  <div class="toneBrief" v-if="toneRefs.length===1">
+    <div class="flex"><b>参考调域</b><span class="ml">{{fmt(10**toneRefs[0].lo,1)}}–{{fmt(10**toneRefs[0].hi,1)}} Hz</span></div>
+    <p class="small">{{toneRefs[0].count}} 个调类，{{toneRefs[0].n}} 个参考点</p>
+  </div>
+  <p v-else class="small">按发音人分别归一化。各人调域见统计页。</p>
+  <details>
+    <summary>调域与归一化</summary>
+    <label class="field">调域上下限<select v-model="q.domain" aria-label="调域上下限">
+      <option value="all">全部有效参考点的极值</option><option value="means">各调类平均曲线的极值</option><option value="manual">手动指定 (Hz)</option>
+    </select></label>
+    <div class="tonePair" v-if="q.domain==='manual'"><label class="field">下限 (Hz)<input type="number" min="0" step="any" v-model="q.lo"></label><label class="field">上限 (Hz)<input type="number" min="0" step="any" v-model="q.hi"></label></div>
+    <label class="field">计算顺序<select v-model="q.order" aria-label="计算顺序"><option value="log">逐点换算，再求均值</option><option value="hz">先平均 Hz，再换算</option></select></label>
+    <p class="small">LZ 用该发音人的参考点计算对数均值和样本标准差。调类勾选和筛选不改变调域。</p>
+    <p class="small" v-if="q.domain==='manual'">手动上下限对所有发音人生效。LZ 仍按人计算。</p>
+  </details>
+  <details>
+    <summary>首末点与缺测</summary>
+    <label class="field">批量处理<select aria-label="批量处理" v-model="q.edge"><option value="all">保留全部有效点</option><option value="first">首点</option><option value="last">末点</option><option value="both">首点和末点</option><option value="custom">自定义时点</option></select></label>
+    <template v-if="q.edge!=='all'">
+      <label class="field" v-if="q.edge==='custom'">相对时间 (%)<input type="text" v-model="q.custom" placeholder="0, 90, 100" maxlength="250"></label>
+      <label class="field">调类范围<select aria-label="调类范围" v-model="q.scope" @change="q.target=''"><option value="">全部调类</option><option v-for="label in keys" :value="label">{{label}}</option></select></label>
+      <label class="field">适用发音<select v-model="q.target" aria-label="适用发音"><option value="">所有匹配发音</option><option v-for="p in toneTracks" :value="p.track">{{p.who}} · {{p.label}} {{p.word}} {{p.code}}（行 {{p.row}}）</option></select></label>
+      <label class="field">处理方式<select v-model="q.edgeAction" aria-label="处理方式"><option value="ref">保留但不用于归一化定界</option><option value="omit">标为缺失</option></select></label>
+      <p class="small">按原表的时点处理，跨发音人生效。不定界的点仍参与曲线计算。缺失点保留原时点。</p>
+    </template>
+    <p class="small">点击取样点可单独处理，逐点选择优先于批量规则。</p>
+    <button v-if="Object.keys(toneRules).length" class="link" @click="toneRules={};commit()">撤销全部逐点处理（{{Object.keys(toneRules).length}}）</button>
+  </details>
+  <div class="break toneLayers">
+    <label class="toggle">显示取样点<input type="checkbox" v-model="q.nodes"></label>
+    <label class="toggle">调类名称<input type="checkbox" v-model="q.labels"></label>
+    <label class="toggle" v-if="q.mode!==0">叠加个体曲线<input type="checkbox" v-model="q.individual"></label>
+    <label v-if="q.mode===0||q.individual" class="param">个体不透明度<input type="number" min="3" max="100" :value="s.trackOpacity" @change="s.trackOpacity=clamp('trackOpacity',$event.target.value)"><span>%</span></label>
+    <label class="toggle">平滑曲线<input type="checkbox" v-model="q.smooth"></label>
+    <label v-if="q.labels" class="toggle">附加人工调值<input type="checkbox" v-model="q.annotations"></label>
+    <p class="small" v-if="q.annotations">在统计页的“调值概览”中填写。</p>
+  </div>
+  <details>
+    <summary>坐标轴与样式</summary>
+    <label class="toggle">显示坐标轴<input type="checkbox" v-model="s.axes"></label>
+    <label class="toggle">显示网格<input type="checkbox" v-model="s.grid"></label>
+    <label class="toggle">黑白绘图<input type="checkbox" v-model="s.mono"></label>
+    <label class="toggle" v-if="!s.mono">按调类区分线型<input type="checkbox" v-model="q.dashes"></label>
+    <label class="toggle" v-if="!s.mono">按调类区分点型<input type="checkbox" v-model="q.shapes"></label>
+    <label class="field">标签字体<select v-model="s.font"><option v-for="f in fonts">{{f}}</option></select></label>
+    <label class="field">坐标轴字体<select v-model="s.axisFont"><option v-for="f in fonts">{{f}}</option></select></label>
+    <template v-for="[k,t,step,u] in ranges"><label v-if="!['opacity','fill'].includes(k)" class="param"><span>{{k==='labelSize'?'标签字号':t}}</span><input type="number" :min="limits[k][0]" :max="limits[k][1]" :step="step" :value="s[k]" @change="s[k]=clamp(k,$event.target.value)"><span>{{u}}</span></label></template>
+    <button class="link" @click="offsets={};commit()">重置调类名称位置</button>
+  </details>
+  <details><summary>样式模板</summary>
+    <button class="link" @click="pick('style')"><Icon name="FolderOpen"/>载入样式模板</button>
+    <button class="link" @click="saveOpen('style')"><Icon name="Bookmark"/>保存样式模板</button>
+  </details>
+</aside>

@@ -9,8 +9,19 @@
 </header>
 <main v-if="tab===0&&!sheets.length" class="start" :inert="modal==='examples'?'':null">
   <section>
-    <div class="flex headtitle"><div><h1>开始绘图</h1><p>导入共振峰数据，或打开已有项目。</p></div><button class="outline" @click="pick('project')"><Icon name="FolderOpen"/>打开项目</button></div>
-    <div class="startMode">
+    <div class="flex headtitle"><div><h1>开始绘图</h1><p>导入共振峰或基频数据，或打开已有项目。</p></div><button class="outline" @click="pick('project')"><Icon name="FolderOpen"/>打开项目</button></div>
+    <div class="family" role="group" aria-label="绘图对象">
+      <button :aria-pressed="!tone" @click="chooseTool(false)"><svg width="41" height="29" viewBox="0 0 41 29" aria-hidden="true"><g fill="currentColor"><circle v-for="([x,y],i) in [[5,5],[10,14],[21,24],[31,13],[36,4]]" :cx="x" :cy="y" r="2.65"/></g><path d="M5 5 10 14 21 24 31 13 36 4" stroke="currentColor" opacity=".52" fill="none"/></svg><span>元音图<small>F1 × F2</small></span></button>
+      <button :aria-pressed="tone" @click="chooseTool(true)"><svg width="41" height="29" viewBox="0 0 41 29" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 23Q19 22 38 4"/><path d="M3 5Q21 3 38 24" opacity=".5"/><path d="M3 13H38" opacity=".68" stroke-dasharray="2 4"/></svg><span>单字调<small>F0 × 时间</small></span></button>
+    </div>
+    <div v-if="tone" class="startMode">
+      <div class="switcher chooseKind" role="group" aria-label="声调表格类型">
+        <button :aria-pressed="!areaMode&&!toneLong" @click="chooseClassic(false)">宽表</button><button :aria-pressed="!areaMode&&toneLong" @click="chooseClassic(true)">长表</button>
+        <button :aria-pressed="areaMode" @click="areaMode=true"><Icon name="SquareDashedMousePointer" :size="17"/>自定义区域</button>
+      </div>
+      <p class="small">{{areaMode?'在原表中框选每次发音的 F0 数据，可批量查找相似区域。':toneLong?'每个时点一行，填写调类、样本编号、相对时间和 F0 (Hz)。':'每次发音一行，填写调类和各时点的 F0 (Hz)。可取 11 点或自定点数。'}}</p>
+    </div>
+    <div v-else class="startMode">
       <div class="switcher chooseKind" role="group" aria-label="取样方式">
         <button v-for="k in kinds" @click="startKind=k;chosenKind=true" :aria-pressed="startKind===k">
           <svg width="29" height="22" viewBox="0 0 32 24" aria-hidden="true" fill="currentColor">
@@ -35,52 +46,72 @@
       <h2>将数据文件拖到这里</h2><p>XLSX　·　CSV　·　TSV　·　TXT</p>
       <div class="actions"><button class="primary" @click="pick()"><Icon name="FolderOpen"/>选择文件</button><button class="outline" @click="paste='';show('paste')"><Icon name="Clipboard"/>粘贴表格</button></div>
     </div>
-    <div class="startlinks"><button class="link" @click="template"><Icon name="Download"/>下载数据模板</button><button ref="examplesButton" class="link" aria-haspopup="dialog" @click="showExamples"><svg viewBox="0 0 24 24" width="23"><circle cx="5" cy="6" r="3" fill="#218ddd"/><circle cx="9" cy="14" r="3" fill="#13b5a5"/><circle cx="13" cy="21" r="2.7" fill="#f4736e"/><circle cx="20" cy="13" r="3" fill="#b88518"/><circle cx="17" cy="4" r="3" fill="#ac69db"/></svg>使用示例数据</button></div>
+    <div class="startlinks"><button class="link" @click="template"><Icon name="Download"/>{{tone&&areaMode?'下载分块示例':'下载数据模板'}}</button><button ref="examplesButton" class="link" aria-haspopup="dialog" @click="showExamples"><svg viewBox="0 0 24 24" width="23"><circle cx="5" cy="6" r="3" fill="#218ddd"/><circle cx="9" cy="14" r="3" fill="#13b5a5"/><circle cx="13" cy="21" r="2.7" fill="#f4736e"/><circle cx="20" cy="13" r="3" fill="#b88518"/><circle cx="17" cy="4" r="3" fill="#ac69db"/></svg>使用示例数据</button></div>
     <div class="privacy"><Icon name="ShieldCheck"/>数据仅在本机处理，无需登录或联网。</div>
   </section>
 </main>
-<main v-else-if="tab===0" class="mapping">
+<main v-else-if="tab===0" class="mapping" :class="{areaMode:picking}">
   <section class="mapview">
     <div class="flex fileline"><span class="filename"><Icon name="FileSpreadsheet" :size="25"/>{{filename}}</span>
       <select aria-label="工作表" v-model="sheetIndex" @change="sheetChange"><option v-for="(ws,i) in sheets" :value="i">{{ws.name}}</option></select>
       <button class="outline ml" @click="pick()"><Icon name="FolderOpen"/>更换文件</button>
       <button class="ico" title="关闭当前项目" @click="newProject"><Icon name="X"/></button>
     </div>
-    <div class="flex mapTitle"><h2>数据预览</h2><label class="check ml"><input type="checkbox" v-model="mapping.header" @change="page=0;edited=true">首行为列名</label></div>
+    <!-- @tone-grid -->
+    <template v-else>
+    <div class="flex mapTitle"><h2>数据预览</h2><label class="check ml"><input type="checkbox" v-model="activeMap.header" @change="page=0;edited=true;if(tone) refreshToneMapping()">首行为列名</label></div>
     <div class="scroller mapscroll">
       <table class="dataGrid">
-      <thead><tr><th></th><th v-for="(head,i) in headers" :class="{highlight:mapping[focusCol]===i}" @click="mapping[focusCol]=i;mapField(focusCol)" :title="'匹配到 '+fields.find(f=>f[0]===focusCol)?.[1]">{{head}}</th></tr></thead>
-      <tbody><tr v-for="(row,i) in previewRows"><td class="number">{{i+1+page*10}}</td><td v-for="(_,j) in headers" :class="{highlight:mapping[focusCol]===j,number:j===mapping.f1||j===mapping.f2}" :title="row[j]">{{row[j]}}</td></tr></tbody>
+      <thead><tr><th></th><th v-for="(head,i) in headers" :class="{highlight:activeMap[focusCol]===i}" @click="chooseColumn(i)" :title="'匹配到 '+fields.find(f=>f[0]===focusCol)?.[1]">{{head}}</th></tr></thead>
+      <tbody><tr v-for="(row,i) in previewRows"><td class="number">{{i+1+page*10}}</td><td v-for="(_,j) in headers" :class="{highlight:activeMap[focusCol]===j,number:tone?toneCol(j):j===mapping.f1||j===mapping.f2}" :title="row[j]">{{row[j]}}</td></tr></tbody>
       </table>
     </div>
-    <div class="foot flex"><span class="summary"><Icon :name="mapCounts[3]?'CircleAlert':'CircleCheck'" :class="mapCounts[3]?'orange':'good'"/>{{dynamic?mapSamples+' 次发音　·　'+mapCounts[0]+' 个取样点':mapCounts[0]+' 条有效记录'}}　·　{{mapCounts[1]}} 个元音　·　{{mapCounts[2]}} 位发音人<span v-if="mapCounts[3]" class="orange">，{{mapCounts[3]}} 条待检查</span></span>
-      <div class="pager ml">{{page*10+1}}–{{page*10+previewRows.length}} / {{rows.length-Number(mapping.header)}}<button class="outline" :disabled="!page" @click="page--" aria-label="上一页"><Icon name="ChevronLeft"/></button><button class="outline" :disabled="(page+1)*10>=rows.length-Number(mapping.header)" @click="page++" aria-label="下一页"><Icon name="ChevronRight"/></button></div>
+    <div class="foot flex"><span v-if="tone" class="summary"><Icon :name="toneCounts.errors?'CircleAlert':'CircleCheck'" :class="toneCounts.errors?'orange':'good'"/>{{toneCounts.tracks}} 次发音 · {{toneCounts.n}} 个有效点 · {{toneCounts.labels}} 个调类 · {{toneCounts.who}} 位发音人<span v-if="toneCounts.errors" class="orange">{{toneCounts.errors}} 点待检查</span></span><span v-else class="summary"><Icon :name="mapCounts[3]?'CircleAlert':'CircleCheck'" :class="mapCounts[3]?'orange':'good'"/>{{dynamic?mapSamples+' 次发音　·　'+mapCounts[0]+' 个取样点':mapCounts[0]+' 条有效记录'}}　·　{{mapCounts[1]}} 个元音　·　{{mapCounts[2]}} 位发音人<span v-if="mapCounts[3]" class="orange">，{{mapCounts[3]}} 条待检查</span></span>
+      <div class="pager ml">{{page*10+1}}–{{page*10+previewRows.length}} / {{rows.length-Number(activeMap.header)}}<button class="outline" :disabled="!page" @click="page--" aria-label="上一页"><Icon name="ChevronLeft"/></button><button class="outline" :disabled="(page+1)*10>=rows.length-Number(activeMap.header)" @click="page++" aria-label="下一页"><Icon name="ChevronRight"/></button></div>
     </div>
+    </template>
   </section>
-  <aside class="mapform inspector" :class="{trackMap:dynamic}">
-    <div class="switcher chooseKind stretch" role="group" aria-label="取样方式"><button v-for="k in kinds" :aria-pressed="mapping.kind===k" @click="changeKind(k)">{{kindNames[k]}}</button></div>
+  <aside class="mapform inspector" :class="{trackMap:dynamic||tone}">
+    <div class="switcher stretch familyMap" role="group" aria-label="绘图对象"><button :aria-pressed="!tone" @click="chooseTool(false)">元音图</button><button :aria-pressed="tone" @click="chooseTool(true)">单字调</button></div>
+    <template v-if="tone">
+      <div class="switcher stretch chooseKind toneFormats" role="group" aria-label="声调表格类型"><button :aria-pressed="!picking&&!tm.long" @click="chooseClassic(false)">宽表</button><button :aria-pressed="!picking&&tm.long" @click="chooseClassic(true)">长表</button><button :aria-pressed="picking" @click="chooseArea"><Icon name="SquareDashedMousePointer" :size="17"/>自定义区域</button></div>
+      <p v-if="!picking" class="small">{{tm.long?'每个时点一行，使用发音人、调类、编号、例字和次数区分发音。':'每次发音一行，请选取连续的基频列。空白、0 和未定义值按缺测处理。'}} 频率单位为 Hz。</p>
+    </template>
+    <div v-else class="switcher chooseKind stretch" role="group" aria-label="取样方式"><button v-for="k in kinds" :aria-pressed="mapping.kind===k" @click="changeKind(k)">{{kindNames[k]}}</button></div>
+    <!-- @tone-select -->
+    <template v-else>
     <p v-if="dynamic" class="small">{{mapping.kind==='time'?'每个时点一行，总时长指整段元音的时长。':'每个目标点一行，序号按发音先后填写，可用 1、2、3 或 T1、T2、T3。'}} 同一次发音共用一个样本编号。</p>
     <h2>匹配数据列</h2><p class="small flex" :class="{orange:mapError}"><Icon :name="mapError?'CircleAlert':'CircleCheck'" :class="{good:!mapError}" :size="16"/>{{mapError||(edited?'已匹配数据列':'已自动识别')}}</p>
     <label v-for="f in fields" class="field" :class="{break:f[0]==='who'}"><span>{{f[1]}} <b v-if="f[2]" class="req">*</b></span>
-      <select v-model="mapping[f[0]]" :class="{focusField:focusCol===f[0]}" @focus="focusCol=f[0]" @change="mapField(f[0])">
+      <select v-model="activeMap[f[0]]" :aria-label="f[1]" :class="{focusField:focusCol===f[0]}" @focus="focusCol=f[0]" @change="mapField(f[0])">
         <option :value="-1">{{f[2]?'请选择对应列':'不指定'}}</option><option v-for="(head,i) in headers" :value="i">{{head}}</option>
       </select>
     </label>
+    <template v-if="tone">
+      <label v-if="tm.long" class="field"><span>时间数值</span><select aria-label="时间数值" v-model="tm.ratio"><option :value="false">百分数（0–100）</option><option :value="true">小数（0–1）</option></select></label>
+      <label v-else-if="tm.header" class="field"><span>时点分配</span><select aria-label="时点分配" v-model="tm.pos"><option value="percent">百分比列名</option><option value="ratio">小数列名 (0–1)</option><option value="even">按列等距 (0–100%)</option></select></label>
+      <p class="small" v-if="!tm.long&&toneTimes.length&&!mapError">{{toneTimes.length}} 个点 · {{toneTimes.slice(0,3).map(t=>+t.toFixed(3)+'%').join('、')}}{{toneTimes.length>3?' … '+toneTimes[toneTimes.length-1]+'%':''}}</p>
+    </template>
+    <template v-else>
     <label v-if="mapping.kind==='time'" class="field"><span>时间数值</span><select aria-label="时间数值" v-model="mapping.ratio"><option :value="false">百分数（0–100）</option><option :value="true">小数（0–1）</option></select></label>
     <p v-if="mapping.kind==='time'&&mapping.at>=0" class="small">带 % 的值按百分数读取。<span v-if="mapped[0]">首条记录为 {{atText(mapped[0].at)}}。</span></p>
     <div class="flex break"><label for="unit">频率单位</label><select id="unit" class="ml compact" v-model="mapping.unit"><option>Hz</option><option>kHz</option></select></div>
-    <div class="mapactions"><button class="primary wide" :disabled="!!mapError||!mapped.length" @click="generate">{{mapOK?'返回元音图':'生成元音图'}}<Icon name="ArrowRight"/></button>
-    <div class="flex sublinks"><button class="link" @click="paste='';show('paste')">粘贴新数据</button><button class="link" @click="pick('project')">打开项目</button></div></div>
+    </template>
+    </template>
+    <div class="mapactions"><button class="primary wide" :disabled="!!mapError||!(tone?toneInput:mapped).length" @click="generate">{{tone?(mapOK?'返回声调图':'生成声调图'):(mapOK?'返回元音图':'生成元音图')}}<Icon name="ArrowRight"/></button>
+    <div v-if="!picking" class="flex sublinks"><button class="link" @click="paste='';show('paste')">粘贴新数据</button><button class="link" @click="pick('project')">打开项目</button></div></div>
   </aside>
 </main>
 <main v-else-if="tab===1||tab===2" :class="['work',{'full':fitScreen,'statistics':tab===2}]">
   <aside class="filter" v-show="!fitScreen">
     <h2>数据筛选</h2>
+    <button v-if="tone" class="link kindLink" @click="navigate(0)"><Icon name="ChartSpline" :size="17"/>单字调<Icon name="ChevronRight" :size="15"/></button>
     <button v-if="dynamic" class="link kindLink" title="回到数据页修改取样方式" @click="navigate(0)"><Icon name="ChartSpline" :size="17"/>{{kindNames[mapping.kind]}}<Icon name="ChevronRight" :size="15"/></button>
     <button class="fileMini" @click="navigate(0)" :title="filename"><Icon name="File"/> <span>{{filename}}</span></button>
-    <label class="field break">发音人<select v-model="who" @change="changed();exportName=(who||projectName)+'_vowels'"><option v-if="speakers.length>1" value="">全部发音人</option><option v-for="sp in speakers" :value="sp">{{sp}}</option></select></label>
-    <div class="flex break"><h3>元音</h3><button class="link ml" @click="toggleAll">{{selected.length===keys.length?'全不选':'全选'}}</button></div>
-    <p v-if="dynamic" class="small">右侧数字为发音次数</p>
+    <label class="field break">发音人<select v-model="who" @change="changed();exportName=(who||projectName)+(tone?'_tones':'_vowels')"><option v-if="speakers.length>1||tone&&toneInput.some(p=>!p.who)" value="">全部发音人</option><option v-for="sp in speakers" :value="sp">{{sp}}</option></select></label>
+    <label v-if="tone&&!who&&speakers.length>1" class="field tonePool">多人对比<select v-model="q.pool" @change="changed();commit()" aria-label="多人对比"><option value="equal">发音人等权平均</option><option value="tokens">按发音次数合并</option><option value="overlay">叠加各人调型</option><option value="panels">按发音人分面</option></select></label>
+    <div class="flex break"><h3>{{tone?'调类':'元音'}}</h3><button class="link ml" @click="toggleAll">{{selected.length===keys.length?'全不选':'全选'}}</button></div>
+    <p v-if="dynamic||tone" class="small">右侧数字为发音次数</p>
     <div class="vowelList">
       <div v-for="(k,i) in keys" class="vrow" :key="k">
         <input type="checkbox" :id="'v'+i" v-model="selected" :value="k" @change="changed" :aria-label="k">
@@ -91,21 +122,23 @@
     <div v-for="(f,i) in filters" class="filterLine"><div class="flex"><select v-model="f.col" @change="f.value='';changed()" aria-label="筛选字段"><option v-for="(col,c) in headers" :value="c">{{col}}</option></select><button class="ico" aria-label="移除条件" @click="filters.splice(i,1);changed()"><Icon name="X" :size="16"/></button></div>
       <select v-model="f.value" @change="changed" aria-label="匹配值"><option value="">全部值</option><option v-for="v in filterOptions(f.col)">{{v}}</option></select>
     </div>
-    <p class="small" v-if="dynamic&&filters.length">一行符合条件时保留整次发音。</p>
+    <p class="small" v-if="(tone||dynamic)&&filters.length">一行符合条件时保留整次发音。</p>
     <div class="filterMore"><button class="outline wide" @click="filters.push({col:Math.max(0,mapping.code),value:''})"><Icon name="ListFilter"/>添加筛选</button></div>
   </aside>
   <section v-if="tab===1" class="draw">
     <div class="tools flex">
-      <div v-if="dynamic" class="switcher modes trajectoryModes"><button v-for="(m,i) in trackModes" :aria-pressed="s.mode===m" @click="setMode(m)"><Icon :name="['ChartNoAxesCombined','ChartSpline','Circle'][i]"/>{{m}}</button></div>
+      <div v-if="tone" class="switcher modes toneModes"><button v-for="(m,i) in toneModes" :aria-pressed="q.mode===i" @click="toneMode(i)">{{m}}</button></div>
+      <div v-else-if="dynamic" class="switcher modes trajectoryModes"><button v-for="(m,i) in trackModes" :aria-pressed="s.mode===m" @click="setMode(m)"><Icon :name="['ChartNoAxesCombined','ChartSpline','Circle'][i]"/>{{m}}</button></div>
       <div v-else class="switcher modes"><button v-for="(m,i) in modes" :aria-pressed="s.mode===m" @click="setMode(m)"><Icon :name="['ChartNoAxesGantt','ChartScatter','Circle','Layers'][i]"/>{{m}}</button></div>
       <div class="flex ml"><button class="outline iconbutton" title="撤销绘图设置" @click="undo()" :disabled="!history.length"><Icon name="Undo2"/></button><button class="outline iconbutton" title="重做" @click="undo(true)" :disabled="!future.length"><Icon name="Redo2"/></button>
       <button class="outline iconbutton" :title="fitScreen?'还原':'全屏画布'" @click="fitScreen=!fitScreen"><Icon :name="fitScreen?'Minimize':'Maximize'"/></button></div>
     </div>
     <div class="plotstage" ref="plot" @pointermove="pointerMove" @pointerdown="pointerDown" @pointerleave="tip=null" @click="pointClick" :class="{dragging:drag}">
-      <div class="zoomArea" :class="{big:zoom>100}" :style="{width:zoom+'%',height:zoom+'%'}"><div v-if="points.length" class="plotSVG" v-html="svg"></div><p v-else class="empty">暂无有效数据，请检查左侧筛选和统计页。</p></div>
+      <div class="zoomArea" :class="{big:zoom>100}" :style="{width:zoom+'%',height:zoom+'%'}"><div v-if="hasPoints" class="plotSVG" v-html="svg"></div><p v-else class="empty">暂无有效数据，请检查左侧筛选和统计页。</p></div>
     </div>
     <div class="alert" v-if="plotWarnings"><Icon name="Info" :size="15"/>{{plotWarnings}}</div>
-    <section class="drawer">
+    <template v-if="tone"><!-- @tone-raw --></template>
+    <section v-else class="drawer">
       <div class="flex drawerbar"><button class="rawtoggle" @click="drawer=!drawer" :aria-expanded="drawer"><Icon name="Table2"/>原始数据<Icon :name="drawer?'ChevronDown':'ChevronUp'" :size="16"/></button>
       <span class="small">{{dynamic?motionData.n+' 次发音 · '+points.length+' 个点':points.length+' 条记录'}}</span><button v-if="pending.length" @click="tab=2;checkView='pending'" class="issueBtn">{{pending.length}} 条待复核</button>
       <div class="flex zoom ml"><button aria-label="缩小" @click="zoomBy(-10)"><Icon name="Minus" :size="15"/></button><button @click="zoomBy(0)">{{zoom}}%</button><button aria-label="放大" @click="zoomBy(10)"><Icon name="Plus" :size="15"/></button></div></div>
@@ -119,7 +152,8 @@
       </template>
     </section>
   </section>
-  <aside v-if="tab===1&&!fitScreen" class="props inspector" @change="commit">
+  <template v-if="tone&&tab===1&&!fitScreen"><!-- @tone-props --></template>
+  <aside v-else-if="tab===1&&!fitScreen" class="props inspector" @change="commit">
     <h2>绘图设置</h2>
     <label class="field">频率尺度<select :disabled="s.normalize" :value="s.normalize?'hz':s.scale" @change="s.scale=$event.target.value;scaleChange()"><option v-for="(v,k) in scales" :value="k">{{v}}</option></select></label>
     <label class="field">归一化<select v-model="s.normalize" @change="scaleChange"><option :value="false">无</option><option :value="true">Lobanov</option></select></label>
@@ -167,7 +201,8 @@
       <button class="link" @click="saveOpen('style')"><Icon name="Bookmark"/>保存样式模板</button>
     </details>
   </aside>
-  <section v-if="tab===2" class="statPanel">
+  <template v-if="tone&&tab===2"><!-- @tone-stats --></template>
+  <section v-else-if="tab===2" class="statPanel">
     <div class="flex statHead"><h2>描述统计</h2>
       <div class="switcher"><button v-for="[k,t] in [['hz','Hz'],['praat','Bark'],...(!['hz','praat'].includes(method)?[[method,unit+(method==='tm'?' (TM)':'')]]:[])]" @click="statUnit=k" :aria-pressed="statMethod===k">{{t}}</button></div>
       <button class="outline ml" @click="copyStats"><Icon name="Copy"/>复制表格</button><button class="outline" @click="downloadStats()"><Icon name="Download"/>导出表格</button>
@@ -221,8 +256,8 @@
   <section class="printarea">
     <div class="flex"><h2>导出预览</h2><div class="flex zoom ml"><button title="缩小" @click="zoomBy(-10,true)"><Icon name="Minus"/></button><button @click="zoomBy(0,true)">{{exportZoom}}%</button><button title="放大" @click="zoomBy(10,true)"><Icon name="Plus"/></button></div><button class="ico" title="适应窗口" @click="exportZoom=100"><Icon name="Maximize"/></button></div>
     <div class="printstage"><div class="zoomArea" :class="{big:exportZoom>100}" :style="{width:exportZoom+'%',height:exportZoom+'%'}">
-      <div v-if="points.length" class="paper" :class="{checkers:opt.transparent}" :style="{aspectRatio:opt.w+'/'+opt.h,width:'min(100cqw, '+(100*opt.w/opt.h)+'cqh)'}" v-html="printSvg"></div>
-      <p v-else class="empty">请先选择有数据的元音。</p>
+      <div v-if="hasPoints" class="paper" :class="{checkers:opt.transparent}" :style="{aspectRatio:opt.w+'/'+opt.h,width:'min(100cqw, '+(100*opt.w/opt.h)+'cqh)'}" v-html="printSvg"></div>
+      <p v-else class="empty">请先选择有数据的{{tone?'调类':'元音'}}。</p>
     </div></div>
     <div v-if="sheet.warn" class="alert">{{sheet.warn}}</div>
     <p class="dimensions">{{opt.w}} × {{opt.h}} mm <span v-if="opt.format==='PNG'">　{{Math.round(opt.w/25.4*opt.dpi)}} × {{Math.round(opt.h/25.4*opt.dpi)}} px</span></p>
@@ -233,7 +268,7 @@
     <div class="field">文件格式<div class="switcher stretch"><button v-for="f in ['SVG','PDF','PNG']" :aria-pressed="opt.format===f" @click="opt.format=f;dirty=true">{{f}}</button></div></div>
     <label v-if="opt.format==='PNG'" class="field">分辨率<select v-model="opt.dpi"><option v-for="v in [150,300,600,1200]" :value="v">{{v}} dpi</option></select></label>
     <label class="field break">样式模板<select v-model="opt.print"><option value="current">沿用绘图样式</option><option value="mono">黑白印刷</option><option value="color">彩色插图</option></select></label>
-    <label class="field">绘图内容<select v-model="opt.preset"><option v-for="[k,title] in (dynamic?trackPresets:presets)" :value="k">{{title}}</option></select></label>
+    <label class="field">绘图内容<select v-model="opt.preset"><option v-for="[k,title] in (tone?tonePresets:dynamic?trackPresets:presets)" :value="k">{{title}}</option></select></label>
     <div class="sizes flex">
       <label class="field">宽度 (mm)<input type="number" min="45" max="500" step=".1" :value="opt.w" @change="resize('w',$event)"></label>
       <button class="ico" title="锁定宽高比" :aria-pressed="opt.locked" @click="opt.locked=!opt.locked"><Icon :name="opt.locked?'LockKeyhole':'LockKeyholeOpen'"/></button>
@@ -250,7 +285,7 @@
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modTitle" :class="{help:modal==='help',exampleDialog:modal==='examples'}">
     <div class="flex"><h2 id="modTitle" tabindex="-1">{{({examples:'选择示例数据',paste:'粘贴表格',save:'保存到本机',copy:'复制统计表',help:'使用帮助'})[modal]}}</h2><button class="ico ml" aria-label="关闭" @click="close"><Icon name="X" :size="23"/></button></div>
     <template v-if="modal==='examples'">
-      <p class="small">选择元音类型后直接绘图。以下均为模拟数据。</p>
+      <p class="small">选择一组模拟数据，直接查看绘图效果。</p>
       <template v-for="(item,i) in examples" :key="item.file">
         <div v-if="i===1" class="exampleMethods flex">
           <span>复合元音取样</span>
@@ -258,7 +293,7 @@
             <button v-for="k in ['target','time']" @click="demoKind=k" :aria-pressed="demoKind===k">{{kindNames[k]}}</button>
           </div>
         </div>
-        <button class="exampleRow" @click="demoRun(i)" :aria-label="item.title" :aria-describedby="'exampleInfo'+i">
+        <button class="exampleRow" :class="{toneExample:i===3}" @click="demoRun(i)" :aria-label="item.title" :aria-describedby="'exampleInfo'+i">
           <svg viewBox="0 0 86 54" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
             <g v-if="i===0" v-for="([x,y,c,r],j) in [[14,10,'#315ffc',-24],[24,28,'#10a697',24],[43,43,'#ea6064',-14],[62,28,'#b28013',-20],[72,10,'#9259dd',20]]" :transform="'translate('+x+' '+y+') rotate('+r+')'">
               <ellipse rx="9.5" ry="6.2" :fill="c" fill-opacity=".12" :stroke="c" stroke-width="1.2"/>
@@ -276,17 +311,23 @@
               <circle cx="12" cy="9" r="3" fill="white" stroke="#315ffc"/><circle cx="76" cy="8" r="3" fill="white" stroke="#0b9b8b"/>
               <path d="M71 12 68 23 61 17Z" fill="#315ffc"/><path d="M23 10 33 16 26 21Z" fill="#0b9b8b"/>
             </g>
+            <g v-if="i===3" stroke-width="2.1">
+              <path d="M6 10Q42 7 80 11" stroke="#315ffc"/>
+              <path d="M6 30Q31 39 80 16" stroke="#0b9b8b"/>
+              <path d="M6 35Q43 57 80 27" stroke="#ed6264"/>
+              <path d="M6 5C31 6 48 40 80 42" stroke="#b28013"/>
+            </g>
           </svg>
           <span class="exampleCopy">
             <span class="exampleHeading"><strong>{{item.title}}</strong><span class="ipa">{{item.vowels}}</span></span>
-            <span class="small" :id="'exampleInfo'+i">{{i===0?'5 组元音，每组 24 次发音':demoKind==='time'?'每次发音取 7 个时点（20%–80%）':'每次发音取 '+(i+1)+' 个目标点'}}</span>
+            <span class="small" :id="'exampleInfo'+i">{{i===3?'2 位发音人，每次取 11 个基频点':i===0?'5 组元音，每组 24 次发音':demoKind==='time'?'每次发音取 7 个时点（20%–80%）':'每次发音取 '+(i+1)+' 个目标点'}}</span>
           </span>
           <Icon name="ChevronRight" :size="20"/>
         </button>
       </template>
     </template>
     <template v-if="modal==='paste'">
-      <p>从 Excel 或 Praat 复制数据，建议包含列名。单元音每次发音一行。复合元音每个取样点一行，同一次发音共用编号。</p>
+      <p>从 Excel 或 Praat 复制数据，建议包含列名。{{tone?'单字调可粘贴每次发音一行的宽表，或每时点一行的长表，基频单位为 Hz。':'单元音每次发音一行。复合元音每个取样点一行，同一次发音共用编号。'}}</p>
       <textarea ref="paste" v-model="paste" :placeholder="pasteExample"></textarea>
       <div class="actions"><button class="outline" @click="close">取消</button><button class="primary" @click="loadPaste(paste)">预览数据</button></div>
     </template>
@@ -298,12 +339,18 @@
     </template>
     <template v-if="modal==='copy'"><p>选中文本后按 Ctrl+C 复制。</p><textarea ref="copy" readonly v-model="paste"></textarea></template>
     <template v-if="modal==='help'">
-      <p>Vowel Plotter 1.1.1　·　本地离线版</p>
-      <h3>从表格开始</h3>
+      <p>Vowel Plotter 1.3.0　·　本地离线版</p>
+      <h3>单字调</h3>
+      <p>多次发音分成几块时，选「自定义区域」。先点要填写的地址，再拖选表格或输入 B2:E12 这样的地址。每块只选原始 F0，调类、相对时间单独选。空白时按 T1、T2… 命名，并等距取样。点「查找相似区域」后逐块核对，取消勾选可跳过某次发音。选区配置只保存地址和方向，项目按整理后的宽表保存。</p>
+      <p>首页选择“单字调”后可下载宽表或长表模板，也可以直接打开“使用示例数据”中的“单字调”。宽表每行对应一次发音，基频列可用 0%、10%…100% 或按列等距分配。长表每行一个时点，同一发音共用编号，时间以百分数或比例表示。</p>
+      <p>默认先换算各点，再按时点平均。T 值用各人原有调域上下限的对数之差缩放至 0–5，左闭右开划分五个区间，5 归入最高度。五条参考线用 1 + 0.8 × T。LZ 使用逐人 Log₁₀ 的样本标准差，半音以 100 Hz 为参考。筛选不改变参照。</p>
+      <p>末点默认保留。“不定界”仍参加曲线统计，但不影响归一化参考点。点击平均点查看贡献记录，点击个体点复核原值。缺测处断线，不改时间。标记提示可能的倍频或半频，请先核实录音。变异带为逐点标准差或均值的 95% t 区间。</p>
+      <p>统计页可检查调域、逐点数据和候选调值，在调值概览中手动填写调值。拖动调类名可以调整位置。显示实际毫秒需提供总时长，平均调型按相对时点分组后绘于该位置的平均时间。</p>
+      <h3>元音图</h3>
       <p>单元音每行放一次发音，至少包含元音、F1、F2。只提供每类的均值时，可以绘制点位图，无法估计各类的分布。原始数据请用 Hz 或 kHz。不同语言的 IPA 音标、长音符号或其他标签均可按原样分组。</p>
       <p>在数据页检查列匹配，点击「生成元音图」。更换数据可以拖入文件或按 Ctrl+V。发音人超过一位时，默认显示第一位。“全部发音人”按每条发音等权汇总。</p>
       <h3>双元音与三元音</h3>
-      <p>在首页点“使用示例数据”，选单元音、双元音或三元音即可出图。复合元音可以先选取样方式，也可以在数据页切换工作表。下载空白模板时按首页选中的取样方式提供。复合元音每个取样点一行，发音人、元音和样本编号共同识别一次发音。手动目标点用 1、2、3 等序号。相对时间可用 20、20% 或 0.2，按右侧“时间数值”核对百分数与小数。Excel 百分比可能以小数读入。总时长选填，单位为毫秒。</p>
+      <p>在首页点“使用示例数据”，选单元音、双元音、三元音或单字调即可出图。复合元音可以先选取样方式，也可以在数据页切换工作表。下载空白模板时按首页选中的取样方式提供。复合元音每个取样点一行，发音人、元音和样本编号共同识别一次发音。手动目标点用 1、2、3 等序号。相对时间可用 20、20% 或 0.2，按右侧“时间数值”核对百分数与小数。Excel 百分比可能以小数读入。总时长选填，单位为毫秒。</p>
       <p>同次发音的点按位置排序，空心点为起点，箭头指向终点。平均轨迹按相同取样序列逐点计算，椭圆可选首尾、所有或指定位置。不同的序列分别绘制，无自动插值。个体轨迹与平均轨迹可同时打开。点选“个体轨迹”上的取样点可回查原始记录。</p>
       <p>额外筛选条件只需同一行全部满足，即保留整次发音。排除、恢复按整次发音操作。总时长填写完整元音时长。速率按首尾取样覆盖的时长计算。时点取样和手选目标点的含义不同，建议分表导入。</p>
       <h3>绘图与复核</h3>
@@ -317,7 +364,14 @@
     <p class="orange" v-if="msg">{{msg}}</p>
   </section>
 </div>
-<div v-if="tip&&!modal&&tab===1" class="tip" :style="{top:tip.y+'px',left:tip.x+'px'}">
+<div v-if="tone&&tip&&!modal&&tab===1" class="tip toneTip" :style="{top:tip.y+'px',left:tip.x+'px'}">
+  <strong>{{tip.t.label}}　{{tip.t.at}}%　{{tip.mean?'平均值':tip.t.word+' '+tip.t.code}}</strong>
+  <p>{{tip.mean?tip.who+' · '+tip.mean.n+' 次发音':tip.t.who+' · 第 '+tip.t.row+' 行'}}</p>
+  <p>F0　{{fmt((tip.mean||tip.t).hz,2)}} Hz　 LZ　{{fmt((tip.mean||tip.t).lz)}}</p>
+  <p>T　{{fmt((tip.mean||tip.t).t,3)}}　五度　{{degree((tip.mean||tip.t).t,q.stave)||'—'}}</p>
+  <small>{{tip.mean?'点击复核该时点的发音':'点击查看原值和取舍'}}</small>
+</div>
+<div v-if="!tone&&tip&&!modal&&tab===1" class="tip" :style="{top:tip.y+'px',left:tip.x+'px'}">
   <strong>{{tip.t.label}}　{{tip.t.code}}</strong>
   <p>{{tip.t.who}}　·　第 {{tip.t.row}} 行<span v-if="dynamic">　·　{{atText(tip.t.at)}}</span></p>
   <p>F1　{{fmt(tip.t.f1,1)}} Hz　{{method!=='hz'?fmt(pointMap.get(tip.t.id)?.y,3)+' '+unit:''}}</p>

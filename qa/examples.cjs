@@ -36,7 +36,7 @@ const samples=path.join(path.dirname(entry),'示例与模板')
    await open();await shot('desktop')
    for(const w of [320,390,768]){
      await p.setViewportSize({width:w,height:740})
-     assert.equal(await L('.exampleRow').count(),3)
+     assert.equal(await L('.exampleRow').count(),4)
      assert.ok(await L('.exampleDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1))
      if(w===390)await shot('mobile')
    }
@@ -74,7 +74,7 @@ const samples=path.join(path.dirname(entry),'示例与模板')
      console.log(title,kind,data.rows.length-1,'points, identical SVG, rows, mapping and sheet switch passed')
    }
    assert.deepEqual(issues,[]);assert.deepEqual(requests,[])
-   console.log('Standalone, mobile, cancel and all 5 configurations passed, no external file or network request.')
+   console.log('Standalone, mobile, cancel and all 5 vowel configurations passed, no external file or network request.')
   }catch(e){await shot('failure');console.error((await L('body').innerText()).slice(-340),issues);throw e}
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

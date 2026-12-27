@@ -15,7 +15,7 @@ for(const [key,stem] of Object.entries({'Charis SIL':'CharisSIL','Gentium Plus':
   if(!license.includes('Open Font License'))throw Error('Font license')
   licenses.push(key+'\n'+license)
 }
-const template=read('src/view.html')
+const template=read('src/view.html').replace(/<!-- @(tone-[a-z]+) -->/g,(_,id)=>read('src/'+id+'.html'))
 const iconKeys=[...new Set(Array.from(template.matchAll(/['"]([A-Z][A-Za-z0-9]*)['"]/g),m=>m[1]).filter(n=>I[n]))]
 for(const m of template.matchAll(/<Icon name="(\w+)"/g))if(!I[m[1]])throw Error(m[1]+' icon missing')
 const icons=Object.fromEntries(iconKeys.map(k=>[k,I[k]]))
@@ -29,7 +29,7 @@ const bundle=await build({
  define:{'process.env.NODE_ENV':'"production"','__VUE_OPTIONS_API__':'true','__VUE_PROD_DEVTOOLS__':'false','__VUE_PROD_HYDRATION_MISMATCH_DETAILS__':'false','ICONS':JSON.stringify(icons),'FONT_BYTES':JSON.stringify(fonts),'DEMO_BOOKS':JSON.stringify(demoBooks)}
 })
 const script=bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')
-const page='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'"><title>Vowel Plotter · 元音绘图</title><link rel="icon" href="data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="none" stroke="#315ffe" stroke-width="3" d="M5 11L20 29L35 11"/><g fill="#315ffe"><circle cx="5" cy="11" r="5"/><circle cx="20" cy="29" r="5"/><circle cx="35" cy="11" r="5"/></g></svg>')+'"><style>'+read('src/style.css')+'</style></head><body><div id="app"><noscript>请在浏览器中启用 JavaScript。</noscript></div><script>'+script+'</script></body></html>'
+const page='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'"><title>Vowel Plotter · 元音与声调绘图</title><link rel="icon" href="data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="none" stroke="#315ffe" stroke-width="3" d="M5 11L20 29L35 11"/><g fill="#315ffe"><circle cx="5" cy="11" r="5"/><circle cx="20" cy="29" r="5"/><circle cx="35" cy="11" r="5"/></g></svg>')+'"><style>'+read('src/style.css')+'</style></head><body><div id="app"><noscript>请在浏览器中启用 JavaScript。</noscript></div><script>'+script+'</script></body></html>'
 fs.writeFileSync('dist/Vowel Plotter.html',page)
 const included=new Set()
 function scan(lib){

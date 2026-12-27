@@ -175,7 +175,7 @@ export function readWorkbook(data:Uint8Array){
   if(!sheets.length)throw Error('未找到非空工作表，请将公式转成数值或导出为 CSV。')
   return sheets
 }
-function col(n:number){let s='';for(++n;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode((n-1)%26+65)+s;return s}
+export function col(n:number){let s='';for(++n;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode((n-1)%26+65)+s;return s}
 function xmlText(s:any){return String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
 export function workbook(rows:any[][]){
   const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships'

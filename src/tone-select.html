@@ -1,0 +1,38 @@
+<template v-if="picking">
+  <div class="areaSettings">
+    <label><span>数据方向</span>
+      <select aria-label="数据方向" v-model="spec.byRow" @change="flipAreas">
+        <option :value="false">每列一个声调</option>
+        <option :value="true">每行一个声调</option>
+      </select>
+    </label>
+    <label><span>发音人</span><input type="text" aria-label="发音人" placeholder="未指定" maxlength="96" v-model="draft.who"></label>
+    <div v-for="i in [-2,-1]" class="areaAxis" :style="{'--tag':tint(i)}">
+      <label :for="'axis'+i">{{i===-2?'调类名称':'相对时间'}}</label>
+      <div class="areaEdit" :class="{isTarget:areaTarget===i}">
+        <input type="text" :id="'axis'+i" spellcheck="false" autocomplete="off" maxlength="32" :value="areaRef(i)"
+          :placeholder="i===-2?'自动编号 T1、T2…':'等距 0–100%'" @focus="focusArea(i)" @input="spec[i===-2?'names':'time']=$event.target.value" @change="setArea($event.target.value,i)" @keydown.enter.prevent="setArea($event.target.value,i);focusArea(i,true)">
+        <button :title="i===-2?'重选调类名称':'重选相对时间'" @click="focusArea(i,true)"><Icon name="Scan" :size="17"/></button>
+      </div>
+    </div>
+  </div>
+  <div class="areaBar flex">
+    <h3>发音区域 <span class="small">Hz</span></h3>
+    <button class="link ml" @click="similarAreas" :disabled="!spec.blocks[0].ref" title="从第一块开始，向下和向右查找"><Icon name="ScanSearch" :size="17"/>查找相似区域</button>
+  </div>
+  <div class="areaList" aria-label="发音区域">
+    <div v-for="(b,i) in spec.blocks" :key="i" :style="{'--tag':tint(i)}" class="areaItem" :class="{muted:!b.enabled}">
+      <label class="check"><input type="checkbox" v-model="b.enabled" :aria-label="'使用第 '+(i+1)+' 次'">第 {{i+1}} 次</label>
+      <div class="areaEdit" :class="{isTarget:areaTarget===i}">
+        <input type="text" :id="'block'+i" spellcheck="false" autocomplete="off" maxlength="32" :aria-label="'第 '+(i+1)+' 次发音区域'" placeholder="拖选或输入地址" :value="b.ref"
+          @focus="focusArea(i)" @input="b.ref=$event.target.value;b.enabled=true" @change="setArea($event.target.value,i,true)" @keydown.enter.prevent="setArea($event.target.value,i,true);focusArea(i,true)">
+        <button :title="'定位或重选第 '+(i+1)+' 次'" @click="focusArea(i,true)"><Icon name="Scan" :size="17"/></button>
+      </div>
+      <button class="areaRemove" :title="'删除第 '+(i+1)+' 次'" @click="removeArea(i)"><Icon name="X" :size="16"/></button>
+    </div>
+  </div>
+  <button class="link areaAdd" @click="addArea"><Icon name="Plus" :size="17"/>添加发音区域</button>
+  <div v-if="mapError&&spec.blocks[0].ref||areaInfo.warning" class="areaWarning flex" role="status">
+    <Icon name="CircleAlert" :size="16"/><span>{{mapError||areaInfo.warning}}</span>
+  </div>
+</template>

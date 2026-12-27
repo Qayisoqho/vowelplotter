@@ -64,7 +64,7 @@ function saveSvg(sc:Scene,outline:boolean,transparent:boolean){
 function hex(s:string){return rgb(+('0x'+s.slice(1,3))/255,+('0x'+s.slice(3,5))/255,+('0x'+s.slice(5,7))/255)}
 async function savePdf(sc:Scene,transparent:boolean){
   const pdf=await PDFDocument.create(),page=pdf.addPage([sc.w,sc.h])
-  pdf.setCreator('Vowel Plotter');pdf.setTitle('F2 × F1')
+  pdf.setCreator('Vowel Plotter');pdf.setTitle(sc.title||'F2 × F1')
   if(!transparent)page.drawRectangle({x:0,y:0,width:sc.w,height:sc.h,color:rgb(1,1,1)})
   let fallback=0,clipped=false
   const [x,y,w,h]=sc.clip

@@ -282,3 +282,162 @@ details .link{display:flex;font-size:.91rem;margin-top:.46rem}.param{margin-top:
  .exampleHeading .ipa{white-space:normal;word-spacing:.38rem}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important}}
+
+/* Source selection and tone inspection */
+.family{display:flex;gap:2.25rem;border-bottom:1px solid var(--edge);margin-top:1.9vh}
+.family button{border-bottom:2px solid transparent;border-radius:0;gap:.78rem;min-height:54px;padding:.42rem .6rem .7rem;font-size:1.08rem;font-weight:600}
+.family button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+.family button small{display:block;text-align:left;font-size:.78rem;font-weight:400}
+.family button svg{flex:none}
+.startMode{margin-top:2.05vh}
+.familyMap{margin-bottom:.65rem}
+.familyMap button{font-size:.94rem}
+.toneExample .ipa{font-family:inherit;font-size:.92rem}
+.tonePool{margin-top:.8rem}
+.toneModes button{padding-inline:clamp(.46rem,1.22vw,1.4rem)}
+.toneBrief{margin-top:1.1rem;border-left:3px solid #5f81f8;background:#f3f6ff;padding:.68rem .75rem;font-size:.92rem}
+.toneBrief .flex{flex-wrap:wrap;gap:.25rem}
+.toneBrief b{font-weight:600}
+.toneBrief p.small{margin:.18rem 0 0}
+.tonePair{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.tonePair label,.tonePair input,.toneProps select{min-width:0;max-width:100%}
+.toneProps select{font-size:.93rem}
+.toneProps details .link{margin-top:.75rem}
+.toneLayers{margin-top:.95rem;padding-top:.75rem}
+.toneRaw select{min-height:1.9rem;font-size:.85rem;padding-block:.12rem}
+.toneRaw .raw th,.toneRaw .raw td{font-size:.85rem;padding:.28rem .48rem}
+.toneStats .statHead select{width:auto;max-width:100%}
+.toneStats .statViews{max-width:100%}
+.toneStats .statViews button{padding-inline:1rem}
+.manualTone{max-width:7.5rem}
+.toneStats .stats th,.toneStats .stats td{padding:.51rem .77rem;white-space:nowrap}
+.toneStats .stats th:first-child,.toneStats .stats td:first-child{position:sticky;left:0;z-index:1}
+.toneStats .stats th:first-child{z-index:2}
+.toneStats .stats td:first-child{background:#fff}
+.toneStats .statHint{margin-bottom:.54rem}
+.toneTip{overflow-wrap:anywhere}
+.toneTip p{margin:.25rem 0}
+@media(min-width:781px){
+ .start{padding-block:2.75vh}
+ .startMode+.drop{height:clamp(260px,37.5vh,510px);padding-block:2vh}
+ .papericon{height:min(12vh,142px)}
+ .drop .actions{margin-top:2.25vh}
+ .tools{flex-wrap:wrap}
+}
+@media(max-height:760px){
+ .modal.exampleDialog{padding-block:1rem}
+ .exampleDialog>p.small{margin-bottom:.68rem}
+ .exampleRow{padding-block:.56rem}
+ .exampleRow+.exampleRow{margin-top:.53rem}
+ .exampleMethods{margin-top:.75rem;margin-bottom:.55rem}
+}
+@media(max-width:960px){
+ .toneModes button{padding-inline:.48rem}
+ .toneProps select{font-size:.87rem}
+}
+@media(max-width:780px){
+ .family{gap:1.2rem}
+ .family button{font-size:1rem}
+ .family button svg{width:32px}
+ .toneStats .statViews button,.toneModes button{font-size:.9rem;white-space:normal;flex:1;padding-inline:.36rem}
+ .toneStats .reviewItem .flex{flex-wrap:wrap}
+ .toneStats .statHead select{font-size:.92rem}
+ .toneProps select{font-size:.97rem}
+}
+@media(max-width:365px){
+ .modal.exampleDialog{padding:.86rem}
+ .exampleDialog .exampleRow{padding:.42rem .45rem}
+ .exampleRow.toneExample .ipa{font-size:.82rem;word-spacing:0}
+ .family{gap:.8rem}
+ .family button{padding-inline:.35rem;gap:.48rem}
+ .toneModes button,.toneStats .statViews button{font-size:.82rem;padding:.32rem .12rem}
+}
+
+@media(max-width:450px){
+ .toneStats .statViews{display:flex;flex-wrap:wrap;gap:.3rem}
+ .toneStats .statViews button{min-width:4.4rem;border-radius:5px;margin:0}
+}
+
+/* F0 matrix picker. Keep these dimensions in sync with area-grid.ts. */
+.toneFormats button:last-child{flex:1.65}
+.areaMode{grid-template-columns:minmax(0,1fr) clamp(345px,31vw,530px)}
+.areaMode .mapview{gap:.8rem;position:relative}
+.areaMode .fileline{padding-bottom:.92rem}
+.areaTitle{flex-wrap:wrap;gap:.4rem}
+.areaFiles{gap:1.1rem;font-size:.91rem}
+.areaHint{flex-wrap:wrap;gap:.45rem .85rem;margin-top:-.42rem}
+.areaHint strong{font-size:.94rem}
+.areaScroll{flex:1;min-height:200px;overflow:auto;position:relative;isolation:isolate;border:1px solid #c7d3e5;border-radius:6px;overscroll-behavior:contain;user-select:none;scrollbar-color:#bfcbdb #f3f6fb;background:#f8fafd}
+.areaScroll:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.areaPaper{position:relative;cursor:crosshair;background:white;font-size:14px;overflow:hidden;font-variant-numeric:tabular-nums}
+.areaLine{position:absolute;display:flex;white-space:nowrap}
+.areaLine span,.areaPaper b{display:block;height:30px;line-height:29px;width:106px;overflow:hidden;text-overflow:ellipsis;padding:0 9px;border-right:1px solid #dee4ed;border-bottom:1px solid #dee4ed}
+.areaLine .isNumber{text-align:right}
+.areaLine .isText{font-weight:600;background:#f7f9fc}
+.areaLine span:hover{background:#eff4ff}
+.areaPaper b{position:absolute;text-align:center;font-size:13px;cursor:default;background:#edf2f9;border-color:#d2dcec;color:#485777;z-index:2;font-weight:500}
+.areaPaper b.on{background:#dce7ff;color:#1d48c5;font-weight:650}
+.areaPaper .areaCol,.areaPaper .areaCorner{height:31px}
+.areaPaper .areaRow,.areaPaper .areaCorner{width:55px}
+.areaPaper .areaCorner{z-index:3}
+.areaMark{position:absolute;pointer-events:none;box-shadow:inset 0 0 0 2px currentColor;z-index:1}
+.areaMark:before{content:"";position:absolute;inset:0;background:currentColor;opacity:.085}
+.areaMark.axis{box-shadow:none;border:1px dashed currentColor}
+.areaMark.current{border:none;box-shadow:inset 0 0 0 2px currentColor}
+.areaMark.current:after{content:"";position:absolute;right:-3px;bottom:-3px;width:7px;height:7px;background:currentColor;box-shadow:0 0 0 1px white}
+.areaLive{position:sticky;bottom:18px;left:66px;display:inline-block;background:#163b7f;color:white;border-radius:4px;padding:3px 9px;z-index:5;pointer-events:none}
+.areaCheck{font-size:.91rem;min-height:2rem}
+.areaCounts{flex-wrap:wrap;gap:.35rem .75rem;color:#43536d}
+.areaCounts b{font-weight:600;color:var(--ink)}
+.areaTotals{margin-top:.67rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr));gap:.2rem 1.4rem;max-height:6.8rem;overflow:auto}
+.areaTotals>div{padding:.5rem 0 .16rem;border-top:1px solid var(--edge);display:flex;gap:.67rem;align-items:center}
+.areaTotals strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.areaTotals span{font-size:.88rem;color:var(--mute);white-space:nowrap}
+.areaTotals b{margin-left:auto;font-weight:500;white-space:nowrap}
+.areaSettings{margin-top:1rem;display:grid;gap:.65rem}
+.areaSettings>label,.areaAxis,.areaItem{display:grid;align-items:center;grid-template-columns:5.65rem minmax(0,1fr);gap:.6rem;font-size:.95rem}
+.areaMode .mapform{--unit:clamp(34px,4.6vh,43px)}
+.areaMode .mapform>*{flex-shrink:0}
+.areaEdit{border-radius:6px;background:white;display:flex;border:1px solid var(--border);border-left:3px solid var(--tag)}
+.areaEdit.isTarget,.areaEdit:focus-within{border-color:var(--tag);box-shadow:0 0 0 1px var(--tag)}
+.areaEdit input[type=text]{min-height:calc(var(--unit) - 2px);padding:.28rem .54rem;border:0;box-shadow:none;font-variant-numeric:tabular-nums}
+.areaEdit input::placeholder{font-size:.85rem;color:#727f91}
+.areaEdit button,.areaRemove{padding:0 .43rem;color:var(--mute)}
+.areaEdit button{color:var(--tag)}
+.areaItem .check{gap:.5rem;white-space:nowrap;font-size:.9rem}
+.areaItem input[type=checkbox]{accent-color:var(--tag)}
+.areaBar{border-top:1px solid var(--edge);margin-top:1.08rem;padding-top:.82rem;margin-bottom:.53rem}
+.areaBar h3{font-size:1.06rem}.areaBar .link,.areaAdd{font-size:.92rem}
+.areaItem{padding:4px 0;grid-template-columns:5.65rem minmax(0,1fr) 2rem;gap:.55rem}
+.areaItem.muted .areaEdit{opacity:.65}
+.areaMode .areaList{min-height:3.22rem;max-height:32vh;flex:0 1 auto;overflow:auto;overscroll-behavior:contain}
+.areaRemove{height:2rem}
+.areaRemove:hover:not(:disabled){background:#fff0ef;color:#b42024}
+.areaAdd{align-self:flex-start;margin-top:.44rem}
+.areaWarning{margin:.4rem 0 0;font-size:.87rem;color:#92510a;align-items:flex-start;line-height:1.5}
+.areaWarning .icon{margin-top:.09rem}
+.areaMode .mapactions{padding-top:.7rem}
+@media (min-width:781px) and (max-height:780px){
+ .areaMode .mapform{--unit:32px;padding-top:1rem;padding-bottom:.8rem}
+ .areaSettings{gap:.52rem;margin-top:.73rem}
+ .areaBar{margin-top:.7rem;padding-top:.48rem;margin-bottom:.28rem}
+ .areaAdd{margin-top:.24rem}.areaMode .mapview{gap:.67rem}
+ .areaMode .mapactions .wide{min-height:40px}
+}
+@media (max-width:780px){
+ .areaMode .mapview{padding-bottom:.8rem}
+ .areaMode .areaScroll{height:48vh;flex:none}
+ .areaMode .mapform{overflow:visible}
+ .areaMode .areaList{max-height:52vh;flex:none}
+ .areaFiles{font-size:.87rem;gap:.72rem}
+ .areaTitle h2{font-size:1.1rem}.areaHint{font-size:.9rem}
+ .areaMode .areaCounts .ml{margin-left:0}
+ .areaTotals{grid-template-columns:1fr 1fr;gap:.25rem .8rem}
+ .areaTotals>div{gap:.28rem;font-size:.81rem}
+ .areaMode .areaItem{gap:.33rem}
+ .areaMode .areaSettings{gap:.7rem}
+}
+@media (max-width:375px){
+ .toneFormats .icon,.areaFiles .icon{display:none}
+ .areaTotals span{display:none}
+}

@@ -28,7 +28,7 @@ export function coverage(s:Settings){
 export function color(index:number,s:Settings){return s.mono?'#15171b':s.colors[index]||palette[index%palette.length]}
 export const esc=(s:any)=>String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&apos;')
 export type Mark={kind:'path'|'circle'|'text',x?:number,y?:number,size?:number,name?:string,text?:string,center?:string,angle?:number,fill?:string,alpha?:number,line?:string,weight?:number,dash?:string,d?:string,id?:number,group?:number|string,clip?:boolean}
-export type Scene={w:number,h:number,marks:Mark[],clip:number[],warn:string,unit:string,centers:Record<string,number[]>}
+export type Scene={title?:string,w:number,h:number,marks:Mark[],clip:number[],warn:string,unit:string,centers:Record<string,number[]>}
 const rn=(n:number)=>+n.toFixed(3)
 const path=(a:number[][],close=false)=>a.map(([x,y],i)=>(i?'L':'M')+rn(x)+' '+rn(y)).join('')+(close?'Z':'')
 function extent(lo:number,hi:number,min:any,max:any,step:any,method:string,ax:string,notes:Set<string>){
@@ -267,7 +267,7 @@ export function buildPlot(gs:Group[],keys:string[],s:Settings,offsets:Shift,widt
 }
 export function wrapSVG(sc:Scene,body:string,transparent=false,interactive=false,extra=''){
   const [x,y,w,h]=sc.clip
-  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+rn(sc.w*25.4/72)+'mm" height="'+rn(sc.h*25.4/72)+'mm" viewBox="0 0 '+sc.w+' '+sc.h+'" role="img" aria-label="F2 × F1"><defs><clipPath id="graph"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/></clipPath>'+extra+'</defs>'+(transparent?'':'<rect width="100%" height="100%" fill="#ffffff"/>')+body+'</svg>'
+  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+rn(sc.w*25.4/72)+'mm" height="'+rn(sc.h*25.4/72)+'mm" viewBox="0 0 '+sc.w+' '+sc.h+'" role="img" aria-label="'+esc(sc.title||'F2 × F1')+'"><defs><clipPath id="graph"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/></clipPath>'+extra+'</defs>'+(transparent?'':'<rect width="100%" height="100%" fill="#ffffff"/>')+body+'</svg>'
 }
 export function svgMark(m:Mark,interactive=false){
   const attrib=(m.clip?' clip-path="url(#graph)"':'')+' fill="'+(m.fill||'none')+'"'+(m.line?' stroke="'+m.line+'" stroke-width="'+m.weight+'" stroke-linejoin="round"':'')+(m.dash?' stroke-dasharray="'+m.dash+'"':'')+(m.alpha!=null?' opacity="'+rn(m.alpha)+'"':'')+(m.id!=null&&interactive?' data-token="'+m.id+'"':'')
